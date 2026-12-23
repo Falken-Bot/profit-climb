@@ -341,12 +341,14 @@
   </div>
 
   <script>
-    const SUPABASE_URL = 'YOUR_SUPABASE_URL';
-    const SUPABASE_ANON_KEY = 'YOUR_SUPABASE_ANON_KEY';
+    const SUPABASE_URL = 'https://btkjzmlkgwhqvzvzuxps.supabase.co';
+    const SUPABASE_ANON_KEY = 'sb_publishable_mLde2BAZEjnSzxAosl2YOg_yXu5Fcr-';
 
     const isConfigured =
-      SUPABASE_URL !== 'https://btkjzmlkgwhqvzvzuxps.supabase.co/rest/v1/' &&
-      SUPABASE_ANON_KEY !== 'sb_publishable_mLde2BAZEjnSzxAosl2YOg_yXu5Fcr-';
+      Boolean(SUPABASE_URL) &&
+      Boolean(SUPABASE_ANON_KEY) &&
+      !SUPABASE_URL.includes('YOUR_') &&
+      !SUPABASE_ANON_KEY.includes('YOUR_');
 
     const sb = isConfigured
       ? window.supabase.createClient(SUPABASE_URL, SUPABASE_ANON_KEY)
@@ -422,4 +424,73 @@
 
     async function loadRungs() {
       if (!sb) {
-        document
+        document.getElementById('demoBanner').style.display = 'block';
+        render();
+        return;
+      }
+      const { data, error } = await sb
+        .from('rungs')
+        .select('*')
+        .order('rung_number', { ascending: true });
+
+      if (error) {
+        console.error('Supabase load error:', error);
+        return;
+      }
+      rungs = data || [];
+      render();
+    }
+
+    async function updateStatus(id, status) {
+      if (!sb) {
+        const target = rungs.find(r => r.id === id);
+        if (target) target.status = status;
+        render();
+        return;
+      }
+      const { error } = await sb.from('rungs').update({ status }).eq('id', id);
+      if (error) return alert('Update failed: ' + error.message);
+      await loadRungs();
+    }
+
+    async function deleteRung(id) {
+      if (!confirm('Delete this rung?')) return;
+      if (!sb) {
+        rungs = rungs.filter(r => r.id !== id);
+        render();
+        return;
+      }
+      const { error } = await sb.from('rungs').delete().eq('id', id);
+      if (error) return alert('Delete failed: ' + error.message);
+      await loadRungs();
+    }
+
+    document.getElementById('addRungForm').addEventListener('submit', async (e) => {
+      e.preventDefault();
+      const payload = {
+        rung_number: parseInt(document.getElementById('rungNumber').value, 10),
+        trigger_label: document.getElementById('triggerLabel').value.trim(),
+        pick: document.getElementById('pick').value.trim(),
+        odds: document.getElementById('odds').value.trim(),
+        stake: parseFloat(document.getElementById('stake').value),
+        target_return: parseFloat(document.getElementById('targetReturn').value),
+        notes: document.getElementById('notes').value.trim() || null,
+        status: 'Pending'
+      };
+
+      if (!sb) {
+        alert('Supabase client is not configured (still in preview mode).');
+        return;
+      }
+
+      const { data, error } = await sb.from('rungs').insert([payload]).select();
+      console.log('Insert result:', { data, error });
+      if (error) return alert('Insert failed: ' + error.message);
+      e.target.reset();
+      await loadRungs();
+    });
+
+    loadRungs();
+  </script>
+</body>
+</html>
